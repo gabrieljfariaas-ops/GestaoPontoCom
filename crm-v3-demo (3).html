@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GestãoPro — CRM</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loadingScreen">
+  <div class="loading-logo">Gestão<span>Pro</span></div>
+  <div class="loading-bar"><div class="loading-fill"></div></div>
+  <div class="loading-msg" id="loadingMsg">Conectando ao banco de dados...</div>
+</div>
+
+<!-- LOGIN -->
+<div id="loginScreen" style="display:none;align-items:center;justify-content:center;">
+<div class="login-shell">
+  <div class="login-box">
+    <div class="login-logo">Gestão<span>Pro</span></div>
+    <div class="login-tagline">Sistema de gestão operacional</div>
+    <div class="first-badge" id="firstBadge">⚠️ Primeiro acesso — defina sua nova senha.</div>
+    <div class="login-label">E-mail</div>
+    <input class="login-input" id="loginUser" type="email" placeholder="voce@empresa.com" oninput="resetFirstLogin()">
+    <div class="login-label">Senha</div>
+    <div class="pass-reveal">
+      <input class="login-input" id="loginPass" type="password" placeholder="••••••••">
+      <span class="pass-eye" onclick="toggleVis('loginPass')">👁</span>
+    </div>
+    <div id="newPassArea" style="display:none">
+      <div class="login-label" style="margin-top:12px">Nova Senha</div>
+      <div class="pass-reveal"><input class="login-input" id="newPass" type="password" placeholder="Mínimo 6 caracteres"><span class="pass-eye" onclick="toggleVis('newPass')">👁</span></div>
+      <div class="login-label" style="margin-top:10px">Confirmar</div>
+      <input class="login-input" id="confPass" type="password" placeholder="Repita a senha">
+    </div>
+    <div class="login-err" id="loginErr"></div>
+    <button class="login-btn" id="loginBtn" onclick="doLogin()">Entrar</button>
+    <div class="login-hint">Use o e-mail e a senha cadastrados no Supabase Authentication.</div>
+  </div>
+  <div class="login-brandmark" aria-label="Logo da empresa">
+    <img src="logo%20gestao.png" alt="Gestão.com">
+  </div>
+</div>
+</div>
+
+<!-- APP -->
+<div id="app">
+<div class="sidebar">
+  <div class="sidebar-logo">
+    <div class="sidebar-topbar">
+      <div class="sidebar-logo-text-wrap">
+        <div class="sidebar-logo-badge" aria-hidden="true"><span></span></div>
+        <div class="sidebar-logo-text">Gestão<span>Pro</span></div>
+      </div>
+      <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()" title="Expandir ou recolher menu" aria-label="Expandir ou recolher menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+    </div>
+    <div class="sidebar-user-mini">
+      <div class="sidebar-avatar" id="sbAv"></div>
+      <div><div class="sb-name" id="sbName"></div><div class="sb-role" id="sbRole"></div></div>
+    </div>
+  </div>
+  <nav class="sidebar-nav" id="sidebarNav"></nav>
+  <div class="sidebar-bottom">
+    <div class="sidebar-bottom-head" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;position:relative">
+      <button type="button" class="sidebar-profile-trigger" onclick="openProfileModal()">
+        <div class="sidebar-avatar" id="sbAv2" style="width:26px;height:26px;font-size:10px"></div>
+        <div style="font-size:11px;color:rgba(255,255,255,.7);font-weight:600" id="sbName2"></div>
+      </button>
+      <div style="position:relative;cursor:pointer" onclick="toggleNotifPanel()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="1.8" style="width:18px;height:18px;display:block"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <div id="bellDot" style="display:none;position:absolute;top:-1px;right:-1px;width:7px;height:7px;border-radius:50%;background:#E24B4A;border:1.5px solid var(--sidebar)"></div>
+      </div>
+    </div>
+    <div id="notifPanel" style="display:none;position:absolute;bottom:90px;left:12px;right:12px;background:white;border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:200;max-height:320px;overflow-y:auto">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border)">
+        <span style="font-size:12px;font-weight:700;color:var(--text)">Notificações</span>
+        <span style="font-size:11px;color:var(--accent);cursor:pointer" onclick="markAllRead()">Marcar todas como lidas</span>
+      </div>
+      <div id="notifList"></div>
+    </div>
+    <button class="logout-btn" onclick="doLogout()"><span>↩</span><span class="logout-label" style="margin-left:6px">Sair</span></button>
+  </div>
+</div>
+<div class="content">
+  <div class="page active" id="page-dashboard">
+    <div class="page-header"><div><div class="page-title" id="dashWelcome">Seja bem vindo (a), Gabriel Farias</div><div class="page-subtitle" id="dashDate"></div></div></div>
+    <div class="dash-filter-bar">
+      <button class="filter-chip active" onclick="setDashPeriod('hoje',this)">Hoje</button>
+      <button class="filter-chip" onclick="setDashPeriod('semana',this)">Esta Semana</button>
+      <button class="filter-chip" onclick="setDashPeriod('mes',this)">Este Mês</button>
+      <button class="filter-chip" onclick="setDashPeriod('custom',this)">Período</button>
+      <div id="dashCustomPicker" style="display:none;gap:8px;align-items:center">
+        <input type="date" class="form-input" id="dashFrom" style="width:130px" onchange="renderDashboard()">
+        <span style="color:var(--muted)">até</span>
+        <input type="date" class="form-input" id="dashTo" style="width:130px" onchange="renderDashboard()">
+      </div>
+    </div>
+    <div class="dashboard-layout dashboard-layout-simple">
+      <div id="alertsArea"></div>
+      <div class="dashboard-overview" id="statsGrid"></div>
+      <div class="dashboard-section-grid dashboard-section-grid-simple">
+        <div class="dashboard-section" id="financePanel"></div>
+        <div class="dashboard-section" id="contractsPanel"></div>
+        <div class="dashboard-section" id="tasksPanel"></div>
+      </div>
+      <div class="dashboard-bottom-grid">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Aniversários e relacionamento</span></div>
+          <div id="dashBirths"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Radar de contratos</span></div>
+          <div class="watch-grid">
+            <div class="watch-block">
+              <div class="card-title" style="margin-bottom:12px">Expirando em 10 dias</div>
+              <div id="dashExpiring"></div>
+            </div>
+            <div class="watch-block">
+              <div class="card-title" style="margin-bottom:12px">Contratos inativos</div>
+              <div id="dashInactive"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="page" id="page-clientes">
+    <div class="page-header">
+      <div><div class="page-title">Clientes</div><div class="page-subtitle">Cadastro e gestão completa</div></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input class="form-input" id="clientSearch" type="text" placeholder="🔍 Buscar..." oninput="renderClientes()" style="width:180px">
+        <div style="position:relative">
+          <button class="btn btn-ghost btn-sm" onclick="toggleCliColPicker()">⚙ Colunas</button>
+          <div id="cliColPicker" style="display:none;position:absolute;right:0;top:34px;background:white;border:1px solid var(--border);border-radius:10px;padding:12px;z-index:50;min-width:200px;box-shadow:0 4px 20px rgba(0,0,0,.1)">
+            <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase">Colunas visíveis</div>
+            <div id="cliColOptions"></div>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="openClientModal()">+ Novo Cliente</button>
+      </div>
+    </div>
+    <div class="card"><div class="tbl-wrap"><table class="tbl" id="clientTable">
+      <thead id="clientThead"></thead>
+      <tbody id="clientBody"></tbody>
+    </table></div></div>
+  </div>
+  <div class="page" id="page-contratos">
+    <div class="page-header">
+      <div><div class="page-title">Contratos</div><div class="page-subtitle">Gestão financeira e de prazos</div></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select class="form-select" id="ctFilter" onchange="renderContratos()" style="width:170px"><option value="">Todos</option><option value="ativo">Ativo</option><option value="expirando">Expirando (10 dias)</option><option value="encerrado">Encerrado</option></select>
+        <div style="position:relative">
+          <button class="btn btn-ghost btn-sm" onclick="toggleCtColPicker()">⚙ Colunas</button>
+          <div id="ctColPicker" style="display:none;position:absolute;right:0;top:34px;background:white;border:1px solid var(--border);border-radius:10px;padding:12px;z-index:50;min-width:200px;box-shadow:0 4px 20px rgba(0,0,0,.1)">
+            <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase">Colunas visíveis</div>
+            <div id="ctColOptions"></div>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="openContratoModal()">+ Novo Contrato</button>
+      </div>
+    </div>
+    <div id="ctHero" class="contracts-hero"></div>
+    <div class="card contracts-table-card"><div class="tbl-wrap"><table class="tbl" id="contratoTable">
+      <thead id="contratoThead"></thead>
+      <tbody id="contratoBody"></tbody>
+    </table></div></div>
+  </div>
+  <div class="page" id="page-financeiro">
+    <div class="page-header">
+      <div><div class="page-title">Financeiro</div><div class="page-subtitle" id="finPageSubtitle">Mensalidades e recebimentos</div></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-ghost" onclick="openFinanceiroReportView()">Relatório interno</button>
+        <button class="btn btn-ghost" id="finReceiptBtn" style="display:none" onclick="openFinanceiroComprovanteView()">Comprovante do dia</button>
+        <button class="btn btn-primary" id="finLaunchBtn" onclick="openLancarModal()">+ Novo Recebimento</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+      <button class="filter-chip active" data-fin-view="recebimento" onclick="setFinView('recebimento',this)">Recebimentos</button>
+      <button class="filter-chip" data-fin-view="pagamento" onclick="setFinView('pagamento',this)">Pagamentos</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
+      <button class="filter-chip active" onclick="setFinPeriod('hoje',this)">Hoje</button>
+      <button class="filter-chip" onclick="setFinPeriod('semana',this)">Esta Semana</button>
+      <button class="filter-chip" onclick="setFinPeriod('mes',this)">Este Mês</button>
+      <button class="filter-chip" onclick="setFinPeriod('ano',this)">Este Ano</button>
+      <button class="filter-chip" onclick="setFinPeriod('custom',this)">Período</button>
+      <div id="customPicker" style="display:none;gap:8px;align-items:center">
+        <input type="date" class="form-input" id="finFrom" style="width:130px" onchange="renderFinanceiro()">
+        <span style="color:var(--muted)">até</span>
+        <input type="date" class="form-input" id="finTo" style="width:130px" onchange="renderFinanceiro()">
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;margin-left:8px;background:white;border:1px solid var(--border);border-radius:8px;padding:4px 10px">
+        <span style="font-size:12px;color:var(--muted)">Filtrar por:</span>
+        <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer"><input type="radio" name="finDateType" value="vencimento" checked onchange="renderFinanceiro()"> Vencimento</label>
+        <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer"><input type="radio" name="finDateType" value="pagamento" onchange="renderFinanceiro()"> Pagamento</label>
+      </div>
+    </div>
+    <div id="financeiroMainView">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px" id="finSummary"></div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header">
+          <span class="card-title" id="finListTitle">Parcelas no período</span>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span id="finPeriodLabel" style="font-size:13px;color:var(--muted)"></span>
+            <span id="finStatusFilter" style="font-size:12px;color:var(--accent);font-weight:600;cursor:pointer;display:none" onclick="clearFinStatusFilter()">✕ Limpar filtro</span>
+            <div style="position:relative">
+              <button class="btn btn-ghost btn-sm" onclick="toggleFinColPicker()">Colunas</button>
+              <div id="finColPicker" style="display:none;position:absolute;right:0;top:calc(100% + 8px);background:white;border:1px solid var(--border);border-radius:12px;padding:10px 12px;box-shadow:0 16px 40px rgba(15,23,42,.14);z-index:20;min-width:220px">
+                <div id="finColOptions"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tbl-wrap"><table class="tbl" id="finTable">
+          <thead id="finThead"></thead>
+          <tbody id="finBody"></tbody>
+        </table></div>
+        <div id="selBar" style="display:none;padding:10px 14px;background:var(--blue-bg);border-top:1px solid var(--border);display:flex;align-items:center;gap:12px">
+          <span id="selCount" style="font-size:13px;font-weight:600;color:var(--accent)"></span>
+          <span style="font-size:13px;color:var(--muted)">selecionada(s) ·</span>
+          <span id="selTotal" style="font-size:14px;font-weight:800;color:var(--text)"></span>
+          <button class="btn btn-ghost btn-sm" onclick="clearSel()" style="margin-left:auto">✕ Limpar seleção</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header" style="cursor:pointer" onclick="toggleTimeline()">
+          <span class="card-title" id="finTimelineTitle">Timeline completa — todos os recebimentos</span>
+          <div style="display:flex;align-items:center;gap:10px">
+            <select class="form-select" id="finClientFilter" onchange="event.stopPropagation();renderFinTimeline()" style="width:180px" onclick="event.stopPropagation()"><option value="">Todos os clientes</option></select>
+            <span id="timelineToggleIcon" style="font-size:13px;color:var(--muted)">▼ Expandir</span>
+          </div>
+        </div>
+        <div id="finTimeline" style="display:none;max-height:500px;overflow-y:auto"></div>
+      </div>
+    </div>
+    <div id="financeiroReportView" style="display:none">
+      <div class="card tarefa-report-card">
+        <div class="card-header" style="align-items:flex-start;gap:16px;flex-wrap:wrap">
+          <div>
+            <span class="card-title" id="finReportTitle">Relatório Interno Financeiro</span>
+            <div style="font-size:13px;color:var(--muted);margin-top:6px" id="finReportDescription">Filtre por parte e período para gerar um relatório interno resumido.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto">
+            <select class="form-select" id="finReportParty" style="width:240px" onchange="generateFinanceiroReport()"></select>
+            <button class="btn btn-ghost" onclick="backToFinanceiroMainView()">← Voltar</button>
+            <button class="btn btn-ghost" onclick="openFinanceiroPdfPreview()">Visualizar PDF</button>
+            <button class="btn btn-primary" id="finDocumentGenerateBtn" onclick="generateFinanceiroDocument()">Gerar relatório</button>
+          </div>
+        </div>
+        <div id="financeiroReportContent" class="tarefa-report-content"></div>
+      </div>
+    </div>
+  </div>
+  <div class="page" id="page-tarefas">
+    <div class="page-header">
+      <div><div class="page-title">Tarefas</div><div class="page-subtitle" id="tarefasPageSubtitle">Painel operacional por responsável</div></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="filter-chip" data-tf-period="hoje" onclick="setTfPeriod('hoje',this)">Hoje</button>
+        <button class="filter-chip" data-tf-period="semana" onclick="setTfPeriod('semana',this)">Esta semana</button>
+        <button class="filter-chip active" data-tf-period="mes" onclick="setTfPeriod('mes',this)">Este mês</button>
+        <button class="filter-chip" data-tf-period="custom" onclick="setTfPeriod('custom',this)">Período</button>
+        <div id="tfCustomPicker" style="display:none;gap:6px;align-items:center">
+          <input type="date" class="form-input" id="tfFrom" style="width:130px" onchange="renderTarefas()">
+          <span style="color:var(--muted);font-size:12px">até</span>
+          <input type="date" class="form-input" id="tfTo" style="width:130px" onchange="renderTarefas()">
+        </div>
+        <select class="form-select" id="tfStatus" onchange="renderTarefas()" style="width:140px">
+          <option value="">Todos status</option>
+          <option value="pendente">Pendente</option>
+          <option value="em_andamento">Em andamento</option>
+          <option value="pendente_cliente">Pend. cliente</option>
+          <option value="pendente_responsavel">Pend. responsável</option>
+          <option value="concluida">Concluída</option>
+        </select>
+        <select class="form-select" id="tfPrio" onchange="renderTarefas()" style="width:120px">
+          <option value="">Todas prio.</option>
+          <option value="alta">🔴 Alta</option>
+          <option value="media">🟡 Média</option>
+          <option value="baixa">🟢 Baixa</option>
+        </select>
+        <div class="task-view-switch" role="tablist" aria-label="Modo de visualização das tarefas">
+          <button type="button" class="task-view-btn" id="tfViewAgendaBtn" onclick="setTfViewMode('agenda')">Agenda</button>
+          <button type="button" class="task-view-btn active" id="tfViewKanbanBtn" onclick="setTfViewMode('kanban')">Kanban</button>
+        </div>
+        <button class="btn btn-ghost" onclick="openTarefasReportView()">Relatório interno</button>
+        <button class="btn btn-primary" onclick="openTarefaModal()">+ Nova Tarefa</button>
+      </div>
+    </div>
+    <div id="tarefasMainView" style="display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:start">
+      <div id="tfRespSidebar" style="background:white;border:1px solid var(--border);border-radius:14px;overflow:hidden"></div>
+      <div id="tarefasContainer"></div>
+    </div>
+    <div id="tarefasReportView" style="display:none">
+      <div class="card tarefa-report-card">
+        <div class="card-header" style="align-items:flex-start;gap:16px;flex-wrap:wrap">
+          <div>
+            <span class="card-title">Relatório Interno de Tarefas</span>
+            <div style="font-size:13px;color:var(--muted);margin-top:6px">Filtre por especialista e período para gerar um relatório interno resumido.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto">
+            <select class="form-select" id="tfReportEspecialista" style="width:220px" onchange="generateTarefasReport()"></select>
+            <button class="btn btn-ghost" onclick="backToTarefasList()">← Voltar</button>
+            <button class="btn btn-primary" onclick="generateTarefasReport()">Gerar relatório</button>
+          </div>
+        </div>
+        <div id="tarefasReportContent" class="tarefa-report-content"></div>
+      </div>
+    </div>
+  </div>
+  <div class="page" id="page-servicos">
+    <div class="page-header">
+      <div><div class="page-title">Serviços</div><div class="page-subtitle">Categorias de serviços oferecidos</div></div>
+      <button class="btn btn-primary" onclick="openServicoModal()">+ Novo Serviço</button>
+    </div>
+    <div class="card"><div id="servicosList"></div></div>
+  </div>
+  <div class="page" id="page-centroscusto">
+    <div class="page-header">
+      <div><div class="page-title">Centros de Custo</div><div class="page-subtitle">Cadastre os grupos macro de despesas e pagamentos</div></div>
+      <button class="btn btn-primary" onclick="openCentroCustoModal()">+ Novo Centro</button>
+    </div>
+    <div class="card"><div id="centrosCustoList"></div></div>
+  </div>
+  <div class="page" id="page-planosconta">
+    <div class="page-header">
+      <div><div class="page-title">Planos de Conta</div><div class="page-subtitle">Cadastre as categorias vinculadas a um centro de custo</div></div>
+      <button class="btn btn-primary" onclick="openPlanoContaModal()">+ Novo Plano</button>
+    </div>
+    <div class="card"><div id="planosContaList"></div></div>
+  </div>
+  <div class="page" id="page-especialistas">
+    <div class="page-header">
+      <div><div class="page-title">Especialistas</div><div class="page-subtitle">Equipe e carteiras</div></div>
+      <button class="btn btn-primary" onclick="openEspModal()">+ Novo Especialista</button>
+    </div>
+    <div id="espGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px"></div>
+  </div>
+  <div class="page" id="page-usuarios">
+    <div class="page-header">
+      <div><div class="page-title">Usuários</div><div class="page-subtitle">Perfis sincronizados do Supabase Auth</div></div>
+      <button class="btn btn-primary" onclick="openUserModal()">Gerenciar autenticação</button>
+    </div>
+    <div class="card"><div class="tbl-wrap"><table class="tbl" id="userTable">
+      <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Especialista vinculado</th><th>Auth</th><th>Permissões</th><th>Status</th><th>Ações</th></tr></thead>
+      <tbody id="userBody"></tbody>
+    </table></div></div>
+  </div>
+  <div class="page" id="page-log">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Log de Acesso</div>
+        <div class="page-subtitle">Filtre por usuário, especialista e período para acompanhar os acessos.</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="filter-chip active" onclick="setLogPeriod('hoje',this)">Hoje</button>
+        <button class="filter-chip" onclick="setLogPeriod('semana',this)">Essa semana</button>
+        <button class="filter-chip" onclick="setLogPeriod('mes',this)">Este mês</button>
+        <button class="filter-chip" onclick="setLogPeriod('custom',this)">Período personalizado</button>
+        <div id="logCustomPicker" style="display:none;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="date" class="form-input" id="logFrom" style="width:140px" onchange="renderLog()">
+          <input type="date" class="form-input" id="logTo" style="width:140px" onchange="renderLog()">
+        </div>
+        <select class="form-select" id="logUserFilter" style="width:220px" onchange="renderLog()"></select>
+        <select class="form-select" id="logEspecialistaFilter" style="width:220px" onchange="renderLog()"></select>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Acessos Organizados</span>
+        <div id="logSummary" style="font-size:12px;color:var(--muted)"></div>
+      </div>
+      <div id="logList"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- TOAST -->
+<div class="saving-toast" id="toast"></div>
+
+<!-- MODALS -->
+<!-- CLIENT -->
+<div class="modal-bg" id="clientModal" style="display:none" onclick="if(event.target===this)closeModal('clientModal')">
+<div class="modal modal-lg">
+  <h2 id="clientModalTitle">Novo Cliente</h2>
+  <div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:16px">
+    <button class="tab-btn active" id="tabDados" onclick="switchClientTab('dados')">Dados</button>
+    <button class="tab-btn" id="tabEmpresas" onclick="switchClientTab('empresas')">Empresas</button>
+    <button class="tab-btn" id="tabSocios" onclick="switchClientTab('socios')">Sócios</button>
+  </div>
+  <input type="hidden" id="cId">
+  <!-- TAB DADOS -->
+  <div id="tabDadosContent">
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label">Nome Completo *</label><input class="form-input" id="cNome" placeholder="Nome do cliente"></div>
+      <div class="form-group"><label class="form-label">Data de Aniversário</label><input class="form-input" id="cAniv" type="date"></div>
+      <div class="form-group"><label class="form-label">Telefone</label><input class="form-input" id="cTel" placeholder="(11) 99999-0000"></div>
+      <div class="form-group"><label class="form-label">E-mail</label><input class="form-input" id="cEmail" type="email"></div>
+      <div class="form-group"><label class="form-label">CPF / CNPJ</label><input class="form-input" id="cCpf" placeholder="000.000.000-00"></div>
+      <div class="form-group"><label class="form-label">Profissão</label><input class="form-input" id="cProfissao" placeholder="Ex: Empresário"></div>
+      <div class="form-group form-full"><label class="form-label">Endereço</label><input class="form-input" id="cEnd" placeholder="Rua, número, bairro, cidade — UF"></div>
+      <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="cStatus"><option value="ativo">Ativo</option><option value="inativo">Inativo</option><option value="prospecto">Prospecto</option></select></div>
+      <div class="form-group"><label class="form-label">Fase da Consultoria</label><select class="form-select" id="cFase"><option value="0">1. Onboarding</option><option value="1">2. Diagnóstico</option><option value="2">3. Planejamento</option><option value="3">4. Implementação</option><option value="4">5. Acompanhamento</option><option value="5">6. Encerramento</option></select></div>
+      <div class="form-group form-full"><label class="form-label">Serviços</label><select class="form-select" id="cTipoProduto"></select></div>
+      <div class="form-group form-full"><label class="form-label">Observações</label><textarea class="form-textarea" id="cObs"></textarea></div>
+    </div>
+  </div>
+  <!-- TAB EMPRESAS -->
+  <div id="tabEmpresasContent" style="display:none">
+    <div id="empresasContainer" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px"></div>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="addEmpresaRow()">+ Adicionar Empresa</button>
+  </div>
+  <!-- TAB SÓCIOS -->
+  <div id="tabSociosContent" style="display:none">
+    <div id="sociosContainer" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px"></div>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="addSocioRow()">+ Adicionar Sócio</button>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('clientModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveCliente()">💾 Salvar</button>
+  </div>
+</div></div>
+
+<!-- CONTRATO -->
+<div class="modal-bg" id="contratoModal" style="display:none" onclick="if(event.target===this)closeModal('contratoModal')">
+<div class="modal modal-lg">
+  <h2 id="ctTitle">Novo Contrato</h2><div class="modal-sub">Vincule empresas, distribua responsáveis e configure prazo e financeiro.</div>
+  <input type="hidden" id="ctId">
+  <div class="modal-stack">
+    <div class="ct-section open" id="ctSectionVinculo">
+      <button type="button" class="ct-section-toggle" onclick="toggleCtSection('Vinculo')">
+        <span>
+          <strong>Vínculo</strong>
+          <small>Cliente, empresas e especialistas do contrato</small>
+        </span>
+        <span class="ct-section-icon" id="ctSectionIconVinculo">▾</span>
+      </button>
+      <div class="ct-section-body" id="ctSectionBodyVinculo">
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">Cliente *</label><select class="form-select" id="ctCliente" onchange="fillCtEmpresas()"></select></div>
+          <div class="form-group"><label class="form-label">Categoria *</label><select class="form-select" id="ctCategoria"><option value="">— Selecione —</option><option>Consultoria Financeira</option><option>Planejamento Tributário</option><option>Gestão Patrimonial</option><option>Reestruturação de Dívidas</option><option>Investimentos</option><option>Planejamento Sucessório</option><option>Assessoria Empresarial</option><option>Outros</option></select></div>
+          <div class="form-group form-full"><label class="form-label">Empresas (múltipla seleção)</label>
+            <div id="ctEmpresasCheck" style="display:flex;flex-wrap:wrap;gap:6px;padding:8px;border:1.5px solid var(--border);border-radius:8px;min-height:38px;background:white"></div>
+          </div>
+          <div class="form-group form-full"><label class="form-label">Especialistas responsáveis (múltipla seleção)</label>
+            <div id="ctEspCheck" style="display:flex;flex-wrap:wrap;gap:6px;padding:8px;border:1.5px solid var(--border);border-radius:8px;min-height:38px;background:white"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ct-section open" id="ctSectionFinanceiro">
+      <button type="button" class="ct-section-toggle" onclick="toggleCtSection('Financeiro')">
+        <span>
+          <strong>Financeiro</strong>
+          <small>Entrada, parcelas e divisão do valor</small>
+        </span>
+        <span class="ct-section-icon" id="ctSectionIconFinanceiro">▾</span>
+      </button>
+      <div class="ct-section-body" id="ctSectionBodyFinanceiro">
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">Valor Total (R$) *</label><input class="form-input" id="ctValor" type="number" oninput="calcParcela();calcCtEspDiv();renderCtPaymentPreview()"></div>
+          <div class="form-group"><label class="form-label">Entrada (R$)</label><input class="form-input" id="ctEntrada" type="number" value="0" oninput="calcParcela();renderCtPaymentPreview()"></div>
+          <div class="form-group"><label class="form-label">Data do Pagamento da Entrada</label><input class="form-input" id="ctEntradaPgto" type="date" oninput="renderCtPaymentPreview()"></div>
+          <div class="form-group"><label class="form-label">Nº Parcelas *</label><input class="form-input" id="ctParcelas" type="number" min="1" oninput="calcParcela();renderCtPaymentPreview()"></div>
+          <div class="form-group"><label class="form-label">Valor da Parcela</label><input class="form-input" id="ctVP" readonly style="background:var(--light);color:var(--muted)"></div>
+          <div class="form-group form-full"><label class="form-label">Previsão de Pagamentos</label><div id="ctPaymentPreview" class="ct-payment-preview"></div></div>
+          <div id="ctEspDivArea" class="form-group form-full" style="display:none">
+            <label class="form-label">Divisão de valor entre especialistas</label>
+            <div id="ctEspDiv" class="ct-division-board"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ct-section open" id="ctSectionPrazo">
+      <button type="button" class="ct-section-toggle" onclick="toggleCtSection('Prazo')">
+        <span>
+          <strong>Prazo</strong>
+          <small>Início, duração, encerramento e observações</small>
+        </span>
+        <span class="ct-section-icon" id="ctSectionIconPrazo">▾</span>
+      </button>
+      <div class="ct-section-body" id="ctSectionBodyPrazo">
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">Data de Início *</label><input class="form-input" id="ctInicio" type="date" oninput="calcCtFim();renderCtPaymentPreview()"></div>
+          <div class="form-group"><label class="form-label">Duração (meses)</label><input class="form-input" id="ctDurMeses" type="number" min="1" placeholder="Ex: 12" oninput="calcCtFim()"></div>
+          <div class="form-group"><label class="form-label">Encerramento (calculado)</label><input class="form-input" id="ctFim" readonly style="background:var(--light);color:var(--muted)"></div>
+          <div class="form-group form-full"><label class="form-label">Descrição</label><textarea class="form-textarea" id="ctDesc"></textarea></div>
+          <div class="form-group form-full">
+            <label class="form-label">Documento do Contrato</label>
+            <div class="ct-doc-card">
+              <div class="ct-doc-grid">
+                <div class="form-group">
+                  <label class="form-label" style="font-size:10px">Link do contrato</label>
+                  <input class="form-input" id="ctLink" placeholder="https://drive.google.com/... ou outro link do contrato">
+                  <div class="form-hint">Você pode salvar só o link, só o PDF, ou os dois.</div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:10px">PDF do contrato</label>
+                  <input class="form-input" id="ctPdf" type="file" accept="application/pdf" onchange="handleCtPdfChange()">
+                  <div class="form-hint">Arquivo em PDF salvo junto com este contrato no modo demo.</div>
+                </div>
+              </div>
+              <div id="ctDocPreview" class="ct-doc-preview"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('contratoModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveContrato()">💾 Salvar</button>
+  </div>
+</div></div>
+
+<!-- ESPECIALISTA -->
+<div class="modal-bg" id="espModal" style="display:none" onclick="if(event.target===this)closeModal('espModal')">
+<div class="modal" style="max-width:440px">
+  <h2 id="espTitle">Novo Especialista</h2><div class="modal-sub">Membro da equipe</div>
+  <input type="hidden" id="espId">
+  <div class="form-grid">
+    <div class="form-group form-full"><label class="form-label">Nome *</label><input class="form-input" id="espNome"></div>
+    <div class="form-group"><label class="form-label">Cargo</label><input class="form-input" id="espCargo"></div>
+    <div class="form-group"><label class="form-label">Cor</label><select class="form-select" id="espCor"><option value="#0d72b9">Azul</option><option value="#c8622a">Terracota</option><option value="#16a34a">Verde</option><option value="#7c3aed">Roxo</option><option value="#dc2626">Vermelho</option><option value="#0f172a">Escuro</option></select></div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('espModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveEsp()">Salvar</button>
+  </div>
+</div></div>
+
+<!-- USUARIO -->
+<div class="modal-bg" id="userModal" style="display:none" onclick="if(event.target===this)closeModal('userModal')">
+<div class="modal">
+  <h2 id="userTitle">Novo Usuário</h2><div class="modal-sub" id="userModalSubtitle">Crie o acesso no Supabase Auth e vincule as permissões internas.</div>
+  <input type="hidden" id="uId">
+  <div class="form-grid">
+    <div class="form-group form-full"><label class="form-label">Nome *</label><input class="form-input" id="uNome"></div>
+    <div class="form-group"><label class="form-label">E-mail *</label><input class="form-input" id="uUser" type="email" placeholder="nome@empresa.com"></div>
+    <div class="form-group"><label class="form-label" id="uPassLabel">Senha temporária *</label><div class="pass-reveal"><input class="form-input" id="uPass" type="password" placeholder="Mínimo 6 caracteres"><span class="pass-eye" onclick="toggleVis('uPass')">👁</span></div></div>
+    <div class="form-group"><label class="form-label">Perfil</label><select class="form-select" id="uPerfil" onchange="updatePermUI()"><option value="admin">Administrador</option><option value="gestor">Gestor</option><option value="especialista">Especialista</option></select></div>
+    <div class="form-group"><label class="form-label">Especialista vinculado</label><select class="form-select" id="uEspecialista"></select></div>
+    <div class="form-group"><label class="form-label">Primeiro acesso</label><select class="form-select" id="uFirst"><option value="sim">Sim (redefinir senha)</option><option value="nao">Não</option></select></div>
+    <div class="section-sep">Permissões</div>
+    <div class="form-full" id="permGrid"></div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('userModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveUser()">Salvar</button>
+  </div>
+</div></div>
+
+<!-- PERFIL -->
+<div class="modal-bg" id="profileModal" style="display:none" onclick="if(event.target===this)closeModal('profileModal')">
+<div class="modal" style="max-width:560px">
+  <h2>Meu Cadastro</h2><div class="modal-sub">Atualize sua foto, nome e senha. O e-mail é gerenciado pelo Supabase Auth.</div>
+  <input type="hidden" id="profileUserId">
+  <div class="profile-shell">
+    <div class="profile-avatar-card">
+      <div class="profile-avatar-preview" id="profileAvatarPreview"></div>
+      <div class="profile-avatar-actions">
+        <label class="btn btn-ghost btn-sm" style="cursor:pointer">
+          Alterar foto
+          <input type="file" id="profileImage" accept="image/*" style="display:none" onchange="previewProfileImage()">
+        </label>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="removeProfileImage()">Remover</button>
+      </div>
+      <div class="form-hint">A imagem aparecerá na bolinha da parte inferior da sidebar.</div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group form-full"><label class="form-label">Nome</label><input class="form-input" id="profileNome"></div>
+      <div class="form-group form-full"><label class="form-label">E-mail</label><input class="form-input" id="profileUsuario" readonly></div>
+      <div class="form-group"><label class="form-label">Nova senha</label><input class="form-input" id="profileSenha" type="password" placeholder="Deixe em branco para manter"></div>
+      <div class="form-group"><label class="form-label">Confirmar senha</label><input class="form-input" id="profileSenhaConfirm" type="password" placeholder="Repita a nova senha"></div>
+    </div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('profileModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveProfile()">Salvar alterações</button>
+  </div>
+</div></div>
+
+<!-- LANÇAR -->
+<div class="modal-bg" id="lancarModal" style="display:none" onclick="if(event.target===this)closeModal('lancarModal')">
+<div class="modal" style="max-width:560px">
+  <h2 id="lancarTitle">Lançamento Manual</h2><div class="modal-sub" id="lancarSubtitle">Parcela avulsa ou recorrente</div>
+  <input type="hidden" id="lTipoMov" value="recebimento">
+  <div class="form-grid">
+    <div class="form-group form-full" id="lClienteGrp"><label class="form-label">Cliente *</label><select class="form-select" id="lCliente" onchange="syncLancamentoEmpresaOptions()"></select></div>
+    <div class="form-group form-full" id="lEmpresaGrp">
+      <label class="form-label">Empresas e Rateio</label>
+      <div id="lEmpresaCheck" class="tf-company-check-grid"></div>
+      <div id="lEmpresaRateio" class="fin-rateio-wrap" style="display:none"></div>
+      <div id="lEmpresaRateioTotal" class="fin-rateio-total" style="display:none"></div>
+    </div>
+    <div class="form-group form-full" id="lRefGrp" style="display:none"><label class="form-label">Fornecedor *</label><input class="form-input" id="lRefNome" placeholder="Informe o fornecedor do pagamento"></div>
+    <div class="form-group" id="lCatGrp"><label class="form-label">Categoria</label><select class="form-select" id="lCat"><option>Consultoria Financeira</option><option>Planejamento Tributário</option><option>Gestão Patrimonial</option><option>Outros</option></select></div>
+    <div class="form-group" id="lPlanoGrp" style="display:none"><label class="form-label">Plano de Conta *</label><select class="form-select" id="lPlanoConta" onchange="syncFinancePaymentPlanOptions(this.value)"></select></div>
+    <div class="form-group" id="lCentroGrp" style="display:none"><label class="form-label">Centro de Custos</label><input class="form-input" id="lCentroCustoNome" readonly placeholder="Será preenchido automaticamente ao selecionar o plano de conta"><input id="lCentroCusto" type="hidden"></div>
+    <div class="form-group"><label class="form-label">Forma de Pagamento</label><select class="form-select" id="lForma"><option value="">— Selecione —</option><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option><option value="transferencia">Transferência</option><option value="boleto">Boleto</option><option value="outro">Outro</option></select></div>
+    <div class="form-group"><label class="form-label">1º Vencimento *</label><input class="form-input" id="lVenc" type="date" onchange="previewRecorrencia()"></div>
+    <div class="form-group"><label class="form-label">Valor (R$) *</label><input class="form-input" id="lValor" type="number" step="0.01" onchange="previewRecorrencia();syncLancamentoEmpresaRateio()"></div>
+    <div class="form-group"><label class="form-label">Recorrência</label>
+      <select class="form-select" id="lRecorr" onchange="previewRecorrencia()">
+        <option value="avulso">Avulso (sem recorrência)</option>
+        <option value="semanal">Semanal</option>
+        <option value="mensal">Mensal</option>
+        <option value="anual">Anual</option>
+      </select>
+    </div>
+    <div class="form-group" id="lQtdGrp"><label class="form-label">Quantidade de recorrências</label><input class="form-input" id="lQtd" type="number" min="2" max="60" value="12" onchange="previewRecorrencia()"></div>
+    <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="lStatus"><option value="pendente">Pendente</option><option value="pago">Pago</option><option value="atrasado">Atrasado</option></select></div>
+    <div class="form-group form-full"><label class="form-label">Descrição</label><input class="form-input" id="lObs" placeholder="Descreva o lançamento..."></div>
+    <div class="form-group form-full" id="lPreviewGrp" style="display:none">
+      <label class="form-label">Próximos vencimentos gerados</label>
+      <div id="lPreview" style="background:var(--light);border:1px solid var(--border);border-radius:8px;max-height:160px;overflow-y:auto;font-size:12px"></div>
+    </div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('lancarModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveLancamento()">Lançar</button>
+  </div>
+</div></div>
+
+<!-- EDIT PARCELA -->
+<div class="modal-bg" id="editParcelaModal" style="display:none" onclick="if(event.target===this)closeModal('editParcelaModal')">
+<div class="modal" style="max-width:480px">
+  <h2>Editar Parcela</h2><div class="modal-sub">Renegociação, ajuste ou baixa</div>
+  <input type="hidden" id="epId">
+  <div class="form-grid">
+    <div class="form-group"><label class="form-label">Valor Original (R$)</label><input class="form-input" id="epValor" type="number" step="0.01"></div>
+    <div class="form-group"><label class="form-label">Valor Pago (R$)</label><input class="form-input" id="epValorPago" type="number" step="0.01" placeholder="Deixe em branco = total"></div>
+    <div class="form-group"><label class="form-label">Vencimento</label><input class="form-input" id="epVenc" type="date"></div>
+    <div class="form-group"><label class="form-label">Data de Pagamento</label><input class="form-input" id="epDataPgto" type="date"></div>
+    <div class="form-group"><label class="form-label">Forma de Pagamento</label><select class="form-select" id="epForma"><option value="">— Selecione —</option><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option><option value="transferencia">Transferência</option><option value="boleto">Boleto</option><option value="outro">Outro</option></select></div>
+    <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="epStatus" onchange="epStatusChange()"><option value="pendente">Pendente</option><option value="pago">Pago</option><option value="pago_parcial">Pago Parcial</option><option value="atrasado">Atrasado</option></select></div>
+    <div class="form-group form-full"><label class="form-label">Descrição</label><input class="form-input" id="epObs" placeholder="Observações..."></div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('editParcelaModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveEditParcela()">Salvar</button>
+  </div>
+</div></div>
+
+<!-- BAIXA PAGAMENTO -->
+<div class="modal-bg" id="baixaPagamentoModal" style="display:none" onclick="if(event.target===this)closeModal('baixaPagamentoModal')">
+<div class="modal" style="max-width:520px">
+  <h2 id="bpTitle">Baixa de Pagamento</h2><div class="modal-sub" id="bpSubtitle">Registre o valor pago e a data do recebimento.</div>
+  <input type="hidden" id="bpId">
+  <div class="form-grid">
+    <div class="form-group form-full"><label class="form-label" id="bpPartyLabel">Cliente</label><input class="form-input" id="bpCliente" readonly></div>
+    <div class="form-group"><label class="form-label">Vencimento</label><input class="form-input" id="bpVencimento" readonly></div>
+    <div class="form-group"><label class="form-label">Valor Original (R$)</label><input class="form-input" id="bpValorOriginal" readonly></div>
+    <div class="form-group"><label class="form-label">Data de Pagamento *</label><input class="form-input" id="bpDataPgto" type="date"></div>
+    <div class="form-group"><label class="form-label">Valor Pago (R$) *</label><input class="form-input" id="bpValorPago" type="number" step="0.01" min="0.01" placeholder="Informe o valor pago"></div>
+    <div class="form-group"><label class="form-label">Forma de Pagamento</label><select class="form-select" id="bpForma"><option value="">— Selecione —</option><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option><option value="transferencia">Transferência</option><option value="boleto">Boleto</option><option value="outro">Outro</option></select></div>
+    <div class="form-group form-full"><label class="form-label">Observação</label><input class="form-input" id="bpObs" placeholder="Observações da baixa..."></div>
+    <div class="form-group form-full"><div id="bpHint" class="tf-replica-hint" style="min-height:auto">Se o valor pago for menor que o valor original, o sistema criará automaticamente um novo lançamento com o saldo restante em aberto e a mesma data de vencimento.</div></div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('baixaPagamentoModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveBaixaPagamento()">Registrar baixa</button>
+  </div>
+</div></div>
+
+<!-- CLIENT DETAIL -->
+<div class="modal-bg" id="detailModal" style="display:none" onclick="if(event.target===this)closeModal('detailModal')">
+<div class="modal modal-xl"><div id="detailContent"></div></div>
+</div>
+
+<!-- DRILL -->
+<div class="modal-bg" id="drillModal" style="display:none" onclick="if(event.target===this)closeModal('drillModal')">
+<div class="modal" style="max-width:540px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <h2 id="drillTitle"></h2><button class="btn btn-ghost btn-sm" onclick="closeModal('drillModal')">✕</button>
+  </div>
+  <div id="drillList" style="max-height:420px;overflow-y:auto"></div>
+</div></div>
+
+<!-- ESP CLIENTS -->
+<div class="modal-bg" id="espCliModal" style="display:none" onclick="if(event.target===this)closeModal('espCliModal')">
+<div class="modal" style="max-width:500px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <h2 id="espCliTitle"></h2><button class="btn btn-ghost btn-sm" onclick="closeModal('espCliModal')">✕</button>
+  </div>
+  <div id="espCliList"></div>
+</div></div>
+
+<!-- TAREFA MODAL -->
+<div class="modal-bg" id="tarefaModal" style="display:none" onclick="if(event.target===this)closeModal('tarefaModal')">
+<div class="modal modal-lg">
+  <h2 id="tarefaModalTitle">Nova Tarefa</h2><div class="modal-sub">Vincule ao cliente e responsável</div>
+  <input type="hidden" id="tfId">
+  <div class="form-grid">
+    <div class="form-group form-full"><label class="form-label">Título *</label><input class="form-input" id="tfTitulo" placeholder="Descreva a tarefa..."></div>
+    <div class="form-group"><label class="form-label">Cliente *</label><select class="form-select" id="tfCliente" onchange="syncTaskCompanyOptions()"></select></div>
+    <div class="form-group"><label class="form-label">Empresas</label><div id="tfEmpresaCheck" class="tf-company-check-grid"></div></div>
+    <div class="form-group"><label class="form-label">Responsável</label><select class="form-select" id="tfResponsavel"></select></div>
+    <div class="form-group"><label class="form-label">Prioridade</label><select class="form-select" id="tfPrioridade"><option value="alta">🔴 Alta</option><option value="media" selected>🟡 Média</option><option value="baixa">🟢 Baixa</option></select></div>
+    <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="tfStatusModal"><option value="pendente">Pendente</option><option value="em_andamento">Em andamento</option><option value="pendente_cliente">Pendente cliente</option><option value="pendente_responsavel">Pendente responsável</option><option value="concluida">Concluída</option></select></div>
+    <div class="form-group"><label class="form-label">Previsão de Conclusão</label><input class="form-input" id="tfPrevisao" type="date"></div>
+    <div class="form-group"><label class="form-label">Data de Conclusão</label><input class="form-input" id="tfConclusao" type="date"></div>
+    <div class="form-group form-full"><label class="form-label">Descrição / Detalhes</label><textarea class="form-textarea" id="tfDesc" placeholder="Detalhes adicionais..."></textarea></div>
+    <div class="form-group form-full" id="tfHistoricoWrap" style="display:none">
+      <div class="task-modal-history-card">
+        <button type="button" class="task-modal-history-toggle" onclick="toggleTaskModalHistory()">
+          <span>Histórico da tarefa</span>
+          <span id="tfHistoricoIcon">▼</span>
+        </button>
+        <div id="tfHistoricoContent" class="task-modal-history-content"></div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('tarefaModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveTarefa()">💾 Salvar</button>
+  </div>
+</div></div>
+
+<!-- REPLICAR TAREFA -->
+<div class="modal-bg" id="replicarModal" style="display:none" onclick="if(event.target===this)closeModal('replicarModal')">
+<div class="modal modal-lg">
+  <h2>Replicação de Tarefa</h2><div class="modal-sub">Defina como a tarefa será repetida e até quando.</div>
+  <input type="hidden" id="rpTaskId">
+  <div class="form-grid">
+    <div class="form-group form-full"><label class="form-label">Quando deseja replicar?</label>
+      <select class="form-select" id="rpMode" onchange="syncReplicacaoMode()">
+        <option value="diario">Todos os dias</option>
+        <option value="semanal">Semanal</option>
+        <option value="mensal">Mensal</option>
+        <option value="anual">Anual</option>
+        <option value="dias_uteis">Todos os dias da semana</option>
+        <option value="custom">Personalizar</option>
+      </select>
+    </div>
+    <div class="form-group"><label class="form-label">Data base</label><input class="form-input" id="rpBaseDate" type="date" onchange="syncReplicacaoHints()"></div>
+    <div class="form-group"><label class="form-label">Finalizar em</label><input class="form-input" id="rpUntil" type="date" onchange="syncReplicacaoHints()"></div>
+    <div class="form-group" id="rpEveryGroup" style="display:none"><label class="form-label">Repetir a cada</label><input class="form-input" id="rpEvery" type="number" min="1" value="1" onchange="syncReplicacaoHints()"></div>
+    <div class="form-group" id="rpUnitGroup" style="display:none"><label class="form-label">Unidade</label>
+      <select class="form-select" id="rpUnit" onchange="syncReplicacaoMode()">
+        <option value="day">Dia</option>
+        <option value="week">Semana</option>
+        <option value="month">Mês</option>
+        <option value="year">Ano</option>
+      </select>
+    </div>
+    <div class="form-group form-full" id="rpWeekdaysGroup" style="display:none">
+      <label class="form-label">Repetir em</label>
+      <div id="rpWeekdays" class="tf-weekday-chips"></div>
+    </div>
+    <div class="form-group form-full"><label class="form-label">Resumo</label><div id="rpHint" class="tf-replica-hint"></div></div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('replicarModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="confirmarReplicacaoTarefa()">Gerar replicações</button>
+  </div>
+</div></div>
+
+<!-- SERVICO MODAL -->
+<div class="modal-bg" id="servicoModal" style="display:none" onclick="if(event.target===this)closeModal('servicoModal')">
+<div class="modal" style="max-width:440px">
+  <h2 id="servicoModalTitle">Novo Serviço</h2><div class="modal-sub">Categoria de serviço oferecido</div>
+  <input type="hidden" id="svcId">
+  <div class="form-grid">
+    <div class="form-group form-full"><label class="form-label">Nome *</label><input class="form-input" id="svcNome" placeholder="Ex: Consultoria Tributária"></div>
+    <div class="form-group form-full"><label class="form-label">Descrição</label><textarea class="form-textarea" id="svcDesc" placeholder="Descreva brevemente..."></textarea></div>
+    <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="svcAtivo"><option value="true">Ativo</option><option value="false">Inativo</option></select></div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('servicoModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveServico()">💾 Salvar</button>
+  </div>
+</div></div>
+
+<!-- CENTRO DE CUSTO MODAL -->
+<div class="modal-bg" id="centroCustoModal" style="display:none" onclick="if(event.target===this)closeModal('centroCustoModal')">
+<div class="modal" style="max-width:460px">
+  <h2 id="centroCustoModalTitle">Novo Centro de Custo</h2><div class="modal-sub">Organize os pagamentos por macrogrupos financeiros</div>
+  <input type="hidden" id="ccId">
+  <div class="form-grid">
+    <div class="form-group form-full"><label class="form-label">Nome *</label><input class="form-input" id="ccNome" placeholder="Ex: Despesa Administrativa"></div>
+    <div class="form-group form-full"><label class="form-label">Descrição</label><textarea class="form-textarea" id="ccDesc" placeholder="Detalhes opcionais do centro de custo..."></textarea></div>
+    <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="ccAtivo"><option value="true">Ativo</option><option value="false">Inativo</option></select></div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('centroCustoModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveCentroCusto()">Salvar</button>
+  </div>
+</div></div>
+
+<!-- PLANOS DE CONTA MODAL -->
+<div class="modal-bg" id="planoContaModal" style="display:none" onclick="if(event.target===this)closeModal('planoContaModal')">
+<div class="modal" style="max-width:480px">
+  <h2 id="planoContaModalTitle">Novo Plano de Conta</h2><div class="modal-sub">Vincule a categoria de pagamento a um centro de custos</div>
+  <input type="hidden" id="pcId">
+  <div class="form-grid">
+    <div class="form-group form-full"><label class="form-label">Centro de Custos *</label><select class="form-select" id="pcCentroCusto"></select></div>
+    <div class="form-group form-full"><label class="form-label">Plano de Conta *</label><input class="form-input" id="pcNome" placeholder="Ex: Sistema"></div>
+    <div class="form-group form-full"><label class="form-label">Descrição</label><textarea class="form-textarea" id="pcDesc" placeholder="Detalhes opcionais do plano..."></textarea></div>
+    <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="pcAtivo"><option value="true">Ativo</option><option value="false">Inativo</option></select></div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" onclick="closeModal('planoContaModal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="savePlanoConta()">Salvar</button>
+  </div>
+</div></div>
+
+
+<!-- COMENTÁRIOS MODAL -->
+<div class="modal-bg" id="comentariosModal" style="display:none" onclick="if(event.target===this)closeModal('comentariosModal')">
+<div class="modal" style="max-width:860px;padding:0;overflow:hidden;display:flex;flex-direction:column;max-height:90vh">
+  <div style="padding:18px 22px 14px;border-bottom:1px solid var(--border);flex-shrink:0">
+    <div style="display:flex;justify-content:space-between;align-items:start">
+      <div>
+        <div style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px" id="cmClienteNome"></div>
+        <div style="font-size:16px;font-weight:800;color:var(--text);margin-top:2px" id="cmTarefaTitulo"></div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('comentariosModal')">✕</button>
+    </div>
+  </div>
+  <input type="hidden" id="cmTarefaId">
+  <div id="cmLista" style="flex:1;overflow-y:auto;padding:18px 20px;min-height:220px;max-height:460px"></div>
+  <div style="border-top:1px solid var(--border);padding:14px 18px;flex-shrink:0">
+    <textarea class="form-textarea" id="cmTexto" placeholder="Comentar... use @ para mencionar" style="min-height:120px;font-size:14px;margin-bottom:8px;resize:vertical" oninput="handleCommentInput()"></textarea>
+    <div id="cmMentionBox" class="comment-mention-box" style="display:none"></div>
+    <div id="cmImagePreview" class="comment-image-preview" style="display:none"></div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:4px 10px">
+        🖼️ Imagem
+        <input type="file" id="cmImagens" accept="image/*" multiple style="display:none" onchange="previewCommentImages()">
+      </label>
+      <span id="cmFileCount" style="font-size:11px;color:var(--muted)"></span>
+      <div style="flex:1"></div>
+      <button class="btn btn-primary btn-sm" onclick="enviarComentario()">Enviar</button>
+    </div>
+  </div>
+</div></div>
+
+<!-- IMAGE VIEWER -->
+<div id="imageViewer" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.88);z-index:500;align-items:center;justify-content:center;flex-direction:column;gap:12px" onclick="if(event.target===this)document.getElementById('imageViewer').style.display='none'">
+  <div style="display:flex;align-items:center;gap:16px">
+    <button onclick="viewerNav(-1)" style="background:rgba(255,255,255,.15);border:none;color:white;border-radius:50%;width:36px;height:36px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center">&#8249;</button>
+    <img id="viewerImg" src="" style="max-width:min(860px,90vw);max-height:72vh;border-radius:10px;object-fit:contain">
+    <button onclick="viewerNav(1)" style="background:rgba(255,255,255,.15);border:none;color:white;border-radius:50%;width:36px;height:36px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center">&#8250;</button>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span id="viewerCounter" style="color:rgba(255,255,255,.6);font-size:12px"></span>
+    <button onclick="document.getElementById('imageViewer').style.display='none'" style="background:rgba(255,255,255,.15);border:none;color:white;border-radius:6px;padding:5px 14px;font-size:12px;cursor:pointer">✕ Fechar</button>
+  </div>
+</div>
+
+<!-- PDF VIEWER -->
+<div class="modal-bg" id="ctPdfViewerModal" style="display:none" onclick="if(event.target===this)closeCtPdfViewer()">
+<div class="modal modal-xl ct-pdf-viewer-modal">
+  <div class="ct-pdf-viewer-head">
+    <div>
+      <h2 id="ctPdfViewerTitle">Visualizador do Contrato</h2>
+      <div class="modal-sub" id="ctPdfViewerSubtitle" style="margin-bottom:0">Confira o PDF sem sair do cadastro.</div>
+    </div>
+    <div class="ct-pdf-viewer-actions">
+      <button class="btn btn-ghost btn-sm" type="button" onclick="downloadCtPdfViewer()">Abrir em nova aba</button>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="closeCtPdfViewer()">✕</button>
+    </div>
+  </div>
+  <div class="ct-pdf-viewer-frame-wrap">
+    <iframe id="ctPdfViewerFrame" title="Visualizador de PDF do contrato" class="ct-pdf-viewer-frame"></iframe>
+  </div>
+</div></div>
+
+<div class="modal-bg" id="finPdfPreviewModal" style="display:none" onclick="if(event.target===this)closeFinanceiroPdfPreview()">
+<div class="modal modal-xl finance-pdf-preview-modal">
+  <div class="finance-pdf-preview-head">
+    <div>
+      <h2 id="finPdfPreviewTitle">Pré-visualização do PDF</h2>
+      <div class="modal-sub" id="finPdfPreviewSubtitle" style="margin-bottom:0">Confira o relatório final antes de salvar em PDF.</div>
+    </div>
+    <div class="finance-pdf-preview-actions">
+      <button class="btn btn-primary btn-sm" type="button" onclick="printFinanceiroPdfPreview()">Salvar em PDF</button>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="closeFinanceiroPdfPreview()">✕</button>
+    </div>
+  </div>
+  <div class="finance-pdf-preview-frame-wrap">
+    <iframe id="finPdfPreviewFrame" title="Pré-visualização do PDF financeiro" class="finance-pdf-preview-frame"></iframe>
+  </div>
+</div></div>
+
+<script src="assets/js/core/demo-store.js"></script>
+<script src="assets/js/core/state.js"></script>
+<script src="assets/js/core/seed.js"></script>
+<script src="assets/js/core/init.js"></script>
+<script src="assets/js/core/utils.js"></script>
+<script src="assets/js/core/auth.js"></script>
+<script src="assets/js/core/nav.js"></script>
+<script src="assets/js/core/helpers.js"></script>
+<script src="assets/js/core/notifications.js"></script>
+<script src="assets/js/areas/dashboard.js"></script>
+<script src="assets/js/areas/clientes.js"></script>
+<script src="assets/js/areas/contratos.js"></script>
+<script src="assets/js/areas/financeiro.js"></script>
+<script src="assets/js/areas/especialistas.js"></script>
+<script src="assets/js/areas/usuarios.js"></script>
+<script src="assets/js/areas/log.js"></script>
+<script src="assets/js/areas/tarefas.js"></script>
+<script src="assets/js/areas/servicos.js"></script>
+<script src="assets/js/areas/centros-custo.js"></script>
+<script src="assets/js/areas/planos-conta.js"></script>
+
+</body>
+</html>
